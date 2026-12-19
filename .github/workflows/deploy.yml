@@ -1,0 +1,46 @@
+name: Deploy Just Us
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Check and stage website
+        run: |
+          set -eu
+          grep -q 'id="stage"' index.html
+          grep -q 'js/main.js' index.html
+          for file in js/*.js; do node --input-type=module --check < "$file"; done
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const source = fs.readFileSync('js/photos.js','utf8');
+          const {albumData} = await import('data:text/javascript,' + encodeURIComponent(source));
+          if (albumData.length < 3) throw Error('Choose at least three photos');
+          for (const file of [...albumData, 'assets/images/portrait.webp', 'css/style.css', 'js/main.js', 'vendor/fflate.js']) {
+            if (!fs.statSync(file).size) throw Error('Empty file ' + file);
+          }
+          JS
+          mkdir _site
+          cp -R index.html css js assets vendor _site/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
