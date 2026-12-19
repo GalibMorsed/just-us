@@ -4,6 +4,8 @@ import { download } from "./shared.js";
 const files = [
   "index.html",
   "css/style.css",
+  "css/magic.css",
+  "js/garden.js",
   "js/main.js",
   "js/shared.js",
   "js/booth.js",

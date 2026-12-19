@@ -9,10 +9,17 @@
     <meta name="theme-color" content="#080609" />
     <title>Just us ♥</title>
     <link rel="stylesheet" href="./css/style.css" />
+    <link rel="stylesheet" href="./css/magic.css" />
     <script type="module" src="./js/main.js"></script>
   </head>
   <body>
     <main>
+      <button id="gardenOpen" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 6C7-2 1 6 6 10c-8 2-3 11 3 6-1 8 9 8 7-1 8 4 9-6 2-6 5-6-4-9-6-3Z"/>
+          <circle cx="12" cy="11" r="2.5"/>
+        </svg>Flower Garden
+      </button>
       <button id="go">
         Next
         <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"></path></svg>
@@ -25,7 +32,18 @@
       >
         <canvas></canvas>
       </div>
+      <button id="wishStar" aria-label="Wish upon a star">✦</button>
+      <output id="wish" lang="bn"></output>
     </main>
+    <dialog id="garden" aria-labelledby="gardenTitle">
+      <canvas id="meadow" role="button" tabindex="0" aria-label="Plant a flower"></canvas>
+      <header>
+        <h1 id="gardenTitle">Our little garden</h1>
+        <p>Tap anywhere to grow a flower</p>
+      </header>
+      <button id="gardenBack" autofocus>← Back</button>
+      <button id="undo" hidden>↶ Undo</button>
+    </dialog>
     <section id="booth" hidden="">
       <button id="back">
         <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"></path></svg

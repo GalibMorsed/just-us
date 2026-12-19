@@ -67,7 +67,31 @@ function compose() {
   ink.font = "45px Georgia";
   ink.fillText("♥", 540, 2362);
 }
+for (let i = 0; i < 3; i++) {
+  const film = document.createElement("i");
+  film.className = "film";
+  film.style.top = (128 + i * 682) / 24 + "%";
+  by("rack").append(film);
+}
+const petals = document.createElement("div");
+petals.className = "petals";
+petals.ariaHidden = "true";
+for (let i = 0; i < 9; i++) {
+  const petal = document.createElement("i");
+  petal.style.left = (i * 37 % 93) + "%";
+  petal.style.animationDelay = -i * 3.7 + "s";
+  petal.style.animationDuration = 12 + i * .83 + "s";
+  petals.append(petal);
+}
+booth.prepend(petals);
+
+let pending;
+function cancelOpen() {
+  clearTimeout(pending?.timer);
+  pending = null;
+}
 export function shuffle() {
+  cancelOpen();
   // Draw without replacement, including when a strip crosses a deck boundary.
   const old = slots.join();
   do {
@@ -87,7 +111,7 @@ export function shuffle() {
   serial++;
   compose();
   by("status").textContent =
-    "Strip " + String(serial).padStart(2, "0") + "  ·  Tap a photo";
+    "Tap to open · Double-tap for ♥";
   if (reduced.matches) return;
   const rack = by("rack");
   rack.getAnimations().forEach((a) => a.cancel());
@@ -108,8 +132,11 @@ export function shuffle() {
     ],
     { duration: 1100, easing: "cubic-bezier(.21,.72,.27,1)" },
   );
-  strip.animate([{ filter: "brightness(1.9)" }, { filter: "brightness(1)" }], {
-    duration: 850,
+  rack.querySelectorAll(".film").forEach((film, i) => {
+    film.getAnimations().forEach(animation => animation.cancel());
+    film.animate([{ opacity: 1 }, { opacity: .72 }, { opacity: 0 }], {
+      duration: 1850, delay: 180 + i * 210, fill: "backwards", easing: "ease-out",
+    });
   });
 }
 by("mix").onclick = shuffle;
@@ -129,14 +156,49 @@ function full(i) {
       { duration: 340 },
     );
 }
-strip.onclick = (e) =>
-  full(
-    clamp(
-      Math.floor(((e.offsetY / strip.clientHeight) * 2400 - 110) / 682),
-      0,
-      2,
-    ),
-  );
+function react(event) {
+  const parent = by("light").open ? by("light") : booth;
+  for (let i = 0; i < (reduced.matches ? 1 : 10); i++) {
+    const heart = document.createElement("span");
+    heart.className = "reaction";
+    heart.ariaHidden = "true";
+    heart.textContent = "♥";
+    heart.style.left = event.clientX + "px";
+    heart.style.top = event.clientY + "px";
+    parent.append(heart);
+    if (reduced.matches) {
+      setTimeout(() => heart.remove(), 650);
+      return;
+    }
+    const angle = i * Math.PI * 2 / 9;
+    const dx = i ? Math.cos(angle) * 74 : 0;
+    const dy = i ? Math.sin(angle) * 55 - 74 : -25;
+    heart.animate([
+      { transform: "scale(.1)", opacity: 0 },
+      { transform: `translate(${dx * .5}px,${dy * .45}px) scale(${i ? .6 : 1.3})`, opacity: 1, offset: .32 },
+      { transform: `translate(${dx}px,${dy}px) scale(.45)`, opacity: 0 },
+    ], { duration: 1100, easing: "ease-out" }).onfinish = () => heart.remove();
+  }
+}
+function photoTap(e, index) {
+  if (!e.detail) return full(index);
+  const double = pending?.index === index &&
+    Math.hypot(e.clientX - pending.x, e.clientY - pending.y) < 45;
+  cancelOpen();
+  if (double) return react(e);
+  pending = {
+    index, x: e.clientX, y: e.clientY,
+    timer: setTimeout(() => {
+      pending = null;
+      if (index !== null && !booth.hidden) full(index);
+    }, 310),
+  };
+}
+strip.onclick = e => photoTap(e, clamp(Math.floor((e.offsetY / strip.clientHeight * 2400 - 110) / 682), 0, 2));
+by("light").querySelector("img").onclick = e => photoTap(e, null);
+by("light").onclose = cancelOpen;
+by("back").addEventListener("click", cancelOpen);
+by("edit").addEventListener("click", cancelOpen);
 by("advance").onclick = () => full((active + 1) % 3);
 by("close").onclick = () => by("light").close();
 strip.onkeydown = (e) => {
