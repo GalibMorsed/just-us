@@ -9,6 +9,7 @@ const files = [
   "js/main.js",
   "js/shared.js",
   "js/booth.js",
+  "js/import-photo.js",
   "js/export.js",
   "js/portrait.js",
   "js/phrases.js",
@@ -18,6 +19,11 @@ const files = [
   "assets/fonts/OFL.txt",
   "vendor/fflate.js",
   "vendor/LICENSE.txt",
+  "vendor/heic-to.js",
+  "vendor/heic-to-LICENSE.txt",
+  "vendor/utif.js",
+  "vendor/utif-LICENSE.txt",
+  "vendor/pako-LICENSE.txt",
 ];
 
 export async function saveProject(photos) {
@@ -31,13 +37,16 @@ export async function saveProject(photos) {
     }),
   );
   const paths = [];
-  for (const [index, file] of photos.entries()) {
-    const ext = file.name.split(".").pop().toLowerCase();
+  for (const [index, photo] of photos.entries()) {
+    const bundled = typeof photo === "string";
+    const file = bundled ? await fetch(photo) : photo;
+    if (bundled && !file.ok) throw Error(photo);
+    const ext = (bundled ? photo : file.name).split(".").pop().toLowerCase();
     const path =
       "assets/images/photo-" +
       String(index + 1).padStart(2, "0") +
       "." +
-      (/^(png|jpg|jpeg|gif|webp|avif|bmp|heic)$/.test(ext) ? ext : "img");
+      (/^(png|jpg|jpeg|gif|webp|avif|bmp|heic|heif|ico)$/.test(ext) ? ext : "img");
     paths.push(path);
     archive[path] = new Uint8Array(await file.arrayBuffer());
   }

@@ -3,7 +3,28 @@ import { by, reduced, clamp } from "./shared.js";
 const garden = by("garden"), canvas = by("meadow");
 const ctx = canvas.getContext("2d");
 const landscape = document.createElement("canvas");
-const flowers = [];
+const storageKey = "just-us.garden.v1";
+function restoreFlowers() {
+  try {
+    const data = JSON.parse(localStorage.getItem(storageKey) || "[]");
+    return data.filter(f => Array.isArray(f) && f.length === 3 &&
+      f.every(Number.isFinite) && f[0] >= 0 && f[0] <= 1 &&
+      f[1] >= 0 && f[1] <= 1 && f[2] > 0 && f[2] <= 50)
+      .map(([x, y, size], index) => ({ x, y, size, index, start: -Infinity }));
+  } catch {
+    return [];
+  }
+}
+const flowers = restoreFlowers();
+by("undo").hidden = !flowers.length;
+function saveFlowers() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(flowers.map(f => [f.x, f.y, f.size])));
+  } catch {
+    // Keep the garden usable even when browser storage is disabled.
+    console.warn("The garden could not be saved in this browser.");
+  }
+}
 for (let i = 0; i < 26; i++) {
   const light = document.createElement("i");
   light.className = "firefly";
@@ -13,6 +34,16 @@ for (let i = 0; i < 26; i++) {
   garden.append(light);
 }
 const varieties = [lotus, rose, lily];
+// Reuse the detailed petal artwork as the stems move.
+const heads = varieties.map(draw => {
+  const head = document.createElement("canvas");
+  head.width = head.height = 224;
+  const g = head.getContext("2d");
+  g.translate(112, 112);
+  draw(g);
+  return head;
+});
+const border = [];
 let w, h, frame;
 
 function ellipse(g, x, y, rx, ry, fill, angle = 0) {
@@ -96,12 +127,16 @@ function lily(g) {
   }
 }
 
-function plant(g, x, y, size, index, progress) {
-  const bloom = varieties[index % varieties.length];
+function plant(g, x, y, size, index, progress, time) {
+  const type = index % varieties.length;
+  const bloom = varieties[type];
   const lean = Math.sin(index * 17) * size * 1.7;
   const reach = Math.min(h - y, Math.max(h * .86 - y, size * 6));
+  const wind = reduced.matches ? 0 : Math.sin(time * 1.35 - x / 190) + .3 * Math.sin(time * 2.2 + index);
+  const bend = wind * Math.min(9, reach * .046) * progress;
   g.save();
   g.translate(x, y + reach);
+  g.transform(1, 0, -bend / reach, 1, 0, 0);
   g.scale(1, Math.min(1, progress * 2.6));
   g.translate(0, -reach);
   const stem = g.createLinearGradient(0, 0, 0, reach);
@@ -137,11 +172,26 @@ function plant(g, x, y, size, index, progress) {
   if (t <= 0) return;
   const scale = size / 100 * (1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);
   g.save();
-  g.translate(x, y);
+  g.translate(x + bend, y);
   g.scale(scale, scale);
+  g.rotate(wind * .04);
   if (bloom !== lotus) g.rotate(index * 2.4);
-  bloom(g);
+  g.drawImage(heads[type], -112, -112);
+  const glint = .5 + .5 * Math.sin(time * 2.6 + index * 7 + x);
+  dew(g, -9, -53, 9, glint);
+  dew(g, 39, 18, 6, 1 - glint);
   g.restore();
+}
+
+function dew(g, x, y, r, glint) {
+  ellipse(g, x, y + 2, r, r, "#58224455");
+  ellipse(g, x, y, r, r, "#dfffff88");
+  ellipse(g, x - r * .3, y - r * .3, r * .38, r * .38, "#ffffff");
+  if (glint > .76) {
+    const ray = (glint - .76) * 8 * r;
+    ellipse(g, x - 3, y - 3, 1.6, ray, "#ffffee");
+    ellipse(g, x - 3, y - 3, ray, 1.6, "#ffffee");
+  }
 }
 
 // Keep the trailing foliage clear of the title and navigation.
@@ -168,7 +218,6 @@ function vines(g) {
   }
 }
 
-let settled = 0;
 function resize() {
   if (!garden.open) return;
   w = canvas.clientWidth;
@@ -197,31 +246,63 @@ function resize() {
     ellipse(g, x, y + 55, 1 + random() * 3, 60, i % 2 ? "#12324099" : "#517b7866", Math.sin(i) * .55);
   }
   const count = Math.ceil(w / 42);
+  border.length = 0;
   for (let i = 0; i < count; i++) {
     const x = (i + .45) / count;
     const y = .72 + .16 * Math.sin(x * Math.PI) + .085 * Math.sin(i * 8);
-    plant(g, w * x, h * y, Math.min(30, h * .038) * (.8 + .26 * Math.cos(i * 3)), i, 1);
+    border.push({ x, y, size: Math.min(30, h * .038) * (.8 + .26 * Math.cos(i * 3)), index: i, start: -Infinity });
   }
-  settled = 0;
   render();
 }
 
+let lastPaint = 0;
+function tick(now) {
+  if (now - lastPaint < 32) frame = requestAnimationFrame(tick);
+  else render();
+}
 function render() {
   cancelAnimationFrame(frame);
-  const now = performance.now();
-  // Bake finished blooms into the scenery so only new ones animate.
-  while (settled < flowers.length && (reduced.matches || now - flowers[settled].start >= 970)) {
-    const f = flowers[settled++];
-    plant(landscape.getContext("2d"), f.x * w, f.y * h, f.size, f.index, 1);
-  }
+  if (!garden.open) return;
+  lastPaint = performance.now();
   ctx.clearRect(0, 0, w, h);
   ctx.drawImage(landscape, 0, 0, w, h);
-  for (let i = settled; i < flowers.length; i++) {
-    const f = flowers[i];
-    plant(ctx, f.x * w, f.y * h, f.size, f.index, (now - f.start) / 970);
+  for (const group of [border, flowers]) {
+    for (const f of group) {
+      const progress = reduced.matches ? 1 : clamp((lastPaint - f.start) / 970);
+      plant(ctx, f.x * w, f.y * h, f.size, f.index, progress, lastPaint / 1000);
+    }
   }
-  if (settled < flowers.length && garden.open) frame = requestAnimationFrame(render);
+  if (!reduced.matches) frame = requestAnimationFrame(tick);
 }
+reduced.addEventListener("change", render);
+
+const visits = new Map();
+function visit(f) {
+  if (reduced.matches) return;
+  const butterflies = garden.querySelectorAll(".butterflies i");
+  const visitor = butterflies[f.index % butterflies.length];
+  const x = f.x * w, y = Math.max(22, f.y * h - f.size * .86);
+  const rect = visitor.getBoundingClientRect();
+  const start = { left: rect.left + rect.width / 2 + "px", top: rect.top + rect.height / 2 + "px", transform: "rotate(0deg)" };
+  visits.get(visitor)?.cancel();
+  const perch = { left: x + "px", top: y + "px", transform: "rotate(18deg)" };
+  const flight = visitor.animate([
+    start,
+    { left: (rect.left + x) / 2 + "px", top: Math.max(25, (rect.top + y) / 2 - 56) + "px", transform: "rotate(-25deg)", offset: .15 },
+    { ...perch, offset: .34 }, { ...perch, offset: .63 },
+    { left: clamp(x + 48, 24, w - 24) + "px", top: Math.max(24, y - 65) + "px", transform: "rotate(-15deg)", offset: .76 },
+    {},
+  ], { duration: 5100, easing: "ease-in-out" });
+  visits.set(visitor, flight);
+  flight.onfinish = () => visits.delete(visitor);
+}
+
+function stopVisits() {
+  for (const flight of visits.values()) flight.cancel();
+  visits.clear();
+}
+garden.addEventListener("close", stopVisits);
+reduced.addEventListener("change", stopVisits);
 
 function grow(x, y) {
   const size = clamp(w * .085, 24, 40) * (.75 + Math.random() * .45);
@@ -230,6 +311,8 @@ function grow(x, y) {
     size, index: flowers.length, start: performance.now(),
   });
   by("undo").hidden = false;
+  saveFlowers();
+  visit(flowers.at(-1));
   render();
 }
 canvas.onclick = e => grow(e.offsetX, e.offsetY);
@@ -242,8 +325,9 @@ canvas.onkeydown = e => {
 by("undo").onclick = () => {
   flowers.pop();
   by("undo").hidden = !flowers.length;
-  if (settled > flowers.length) resize();
-  else render();
+  stopVisits();
+  saveFlowers();
+  render();
 };
 by("gardenBack").onclick = () => garden.close();
 window.addEventListener("resize", resize);

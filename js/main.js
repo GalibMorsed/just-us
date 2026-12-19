@@ -3,6 +3,28 @@ import { pausePortrait, resetPortrait } from "./portrait.js";
 import { ready, shuffle, hasPhotos } from "./booth.js";
 import { openGarden } from "./garden.js";
 const booth = by("booth");
+const portrait = document.querySelector("main");
+let lastSpark = -Infinity, origin, dragged;
+portrait.addEventListener("pointerdown", e => {
+  origin = [e.clientX, e.clientY];
+  dragged = false;
+});
+portrait.addEventListener("pointermove", e => {
+  const { clientX: x, clientY: y } = e;
+  if (origin && e.buttons && Math.hypot(x - origin[0], y - origin[1]) > 12)
+    dragged = true;
+  if (reduced.matches || e.timeStamp - lastSpark < 22 || e.target.closest("button")) return;
+  lastSpark = e.timeStamp;
+  const spark = document.createElement("i");
+  spark.className = "goldDust";
+  spark.style.left = x + "px";
+  spark.style.top = y + "px";
+  portrait.append(spark);
+  spark.animate([
+    { transform: "scale(1)", opacity: 1 },
+    { transform: `translate(${Math.random() * 32 - 16}px, 28px) scale(.1)`, opacity: 0 },
+  ], { duration: 520 + Math.random() * 360 }).onfinish = () => spark.remove();
+});
 
 const sky = document.createElement("div");
 sky.className = "sky";
@@ -23,19 +45,22 @@ for (let i = 0; i < 125; i++) {
 sky.append(document.createElement("b"));
 
 const wishes = [
-  "তোমার প্রতিটি সকাল শুরু হোক হাসি দিয়ে।",
-  "কোনো এক বর্ষায় তোমার হাত ধরে সারাটা শহর হাঁটব।",
-  "তোমার মন খারাপের দিনেও আমি পাশে থাকব।",
-  "একদিন দুজনে মিলে সমুদ্রের ধারে সূর্যোদয় দেখব।",
-  "আমাদের গল্পে যেন কখনও হাসির অভাব না হয়।",
-  "বয়স বাড়লেও তোমার জন্য ফুল নিয়ে ফিরব।",
+  ["You have bewitched me, body and soul", "Pride & Prejudice (2005)"],
+  ["I think I’d miss you even if we never met.", "The Wedding Date (2005)"],
+  ["You pierce my soul. I am half agony, half hope.", "Jane Austen, Persuasion"],
+  ["I would rather share one lifetime with you than face all the ages of this world alone.", "The Fellowship of the Ring (2001)"],
+  ["How do I love thee? Let me count the ways.", "Elizabeth Barrett Browning, Sonnet 43"],
+  ["To me, you are perfect", "Love Actually (2003)"],
 ];
 let wishIndex = 0, wishTimer;
 function makeWish() {
   const note = by("wish");
-  note.textContent = wishes[wishIndex++ % wishes.length];
+  const [line, source] = wishes[wishIndex++ % wishes.length];
+  const credit = document.createElement("cite");
+  credit.textContent = source;
+  note.replaceChildren("“" + line + "”", credit);
   clearTimeout(wishTimer);
-  wishTimer = setTimeout(() => note.textContent = "", 5200);
+  wishTimer = setTimeout(() => note.textContent = "", 7000);
   if (!reduced.matches)
     note.animate([{ opacity: 0, translate: "0 12px" }, { opacity: 1, translate: "0" }],
       { duration: 450, easing: "ease-out" });
@@ -43,6 +68,10 @@ function makeWish() {
 by("wishStar").onclick = makeWish;
 // Only visible stars outside the portrait mask should intercept a tap.
 document.querySelector("main").addEventListener("click", (event) => {
+  if (dragged && event.detail && event.target.closest("#stage")) {
+    event.stopPropagation();
+    return;
+  }
   if (!event.detail || event.target.closest("button, .butterflies")) return;
   const x = event.clientX, y = event.clientY;
   const radius = Math.min(innerWidth * .48, innerHeight * .34);

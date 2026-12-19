@@ -1,15 +1,10 @@
 import { by, reduced, clamp, download } from "./shared.js";
 import { albumData } from "./photos.js";
 import { saveProject } from "./export.js";
+import { importPhoto, load } from "./import-photo.js";
 export function hasPhotos() {
   return gallery.length >= 3;
 }
-const load = async (url) => {
-  const i = new Image();
-  i.src = url;
-  await i.decode();
-  return i;
-};
 const strip = by("strip"),
   ink = strip.getContext("2d"),
   booth = by("booth");
@@ -18,11 +13,26 @@ let gallery = [],
   slots = [],
   serial = 0,
   active = 0,
-  custom;
+  albumFiles = [];
+function showAlbum(images) {
+  gallery = images;
+  by("edit").textContent = "All photos · " + images.length;
+  const thumbnails = images.map((image, index) => {
+    const button = document.createElement("button");
+    button.ariaLabel = "Open photo " + (index + 1);
+    const thumbnail = image.cloneNode();
+    thumbnail.alt = "";
+    button.append(thumbnail);
+    button.onclick = () => full(index);
+    return button;
+  });
+  by("album").replaceChildren(...thumbnails);
+}
 async function init() {
-  gallery = await Promise.all(albumData.map(load));
+  showAlbum(await Promise.all(albumData.map(load)));
+  albumFiles = albumData;
   by("info").textContent =
-    "Select your original photos together. Save website embeds the files unchanged, including any location metadata. Photos stay on this device until you share the site.";
+    "Add one or more photos, including HEIC, JPEG, PNG and TIFF. Changes stay on this device until you reload. Save a ZIP to keep your album.";
   await document.fonts.load("110px hand");
 }
 export const ready = init().catch(() => {
@@ -143,8 +153,9 @@ by("mix").onclick = shuffle;
 by("save").onclick = () => download(strip.toDataURL(), "us-" + serial + ".png");
 function full(i) {
   active = i;
-  const item = gallery[slots[i]],
+  const item = gallery[i],
     img = by("light").querySelector("img");
+  img.alt = "Photo " + (i + 1) + " of " + gallery.length;
   img.src = item.src || item.toDataURL();
   if (!by("light").open) by("light").showModal();
   if (!reduced.matches)
@@ -194,12 +205,15 @@ function photoTap(e, index) {
     }, 310),
   };
 }
-strip.onclick = e => photoTap(e, clamp(Math.floor((e.offsetY / strip.clientHeight * 2400 - 110) / 682), 0, 2));
+strip.onclick = e => {
+  const row = clamp(Math.floor((e.offsetY / strip.clientHeight * 2400 - 110) / 682), 0, 2);
+  photoTap(e, slots[row]);
+};
 by("light").querySelector("img").onclick = e => photoTap(e, null);
 by("light").onclose = cancelOpen;
 by("back").addEventListener("click", cancelOpen);
 by("edit").addEventListener("click", cancelOpen);
-by("advance").onclick = () => full((active + 1) % 3);
+by("advance").onclick = () => full((active + 1) % gallery.length);
 by("close").onclick = () => by("light").close();
 strip.onkeydown = (e) => {
   if (e.key === "Enter" || e.key === " ") {
@@ -213,37 +227,48 @@ by("settings").onclose = () => {
   if (booth.hidden && gallery.length) by("go").click();
 };
 by("files").onchange = async (e) => {
-  const files = [...e.target.files],
-    info = by("info");
-  if (files.length < 3) {
-    info.textContent = "Please select at least three photos together.";
-    return;
-  }
-  info.textContent = "Preparing photos…";
-  by("export").hidden = true;
+  const input = e.target, files = [...input.files], info = by("info");
+  input.value = "";
+  if (!files.length) return;
+  const replace = by("replace").checked;
+  const added = [], skipped = [];
+  input.disabled = by("replace").disabled = by("export").disabled = true;
   try {
-    const data = [];
-    for (const file of files) {
-      data.push(
-        await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = () => reject(reader.error);
-          reader.readAsDataURL(file);
-        }),
-      );
+    // Process one at a time to limit peak memory on phones.
+    for (const [i, file] of files.entries()) {
+      info.textContent = `Preparing photo ${i + 1} of ${files.length}…`;
+      try {
+        added.push(await importPhoto(file));
+      } catch {
+        skipped.push(file.name);
+      }
     }
-    gallery = await Promise.all(data.map(load));
-    custom = files;
+    const warning = skipped.length ? " Couldn’t open: " + skipped.join(", ") + "." : "";
+    const images = replace ? [] : [...gallery];
+    if (!added.length || images.length + added.length < 3) {
+      for (const item of added) URL.revokeObjectURL(item.image.src);
+      info.textContent = "Album unchanged. " + (added.length ?
+        "A new album needs at least three readable photos." : "Try another photo.") + warning;
+      return;
+    }
+    if (replace) {
+      for (const image of gallery) {
+        if (image.src.startsWith("blob:")) URL.revokeObjectURL(image.src);
+      }
+    }
+    showAlbum(images.concat(added.map(item => item.image)));
+    albumFiles = (replace ? [] : albumFiles).concat(added.map(item => item.file));
     pool = [];
     slots = [];
     serial = 0;
     if (!booth.hidden) shuffle();
+    else if (!by("settings").open) by("go").click();
     info.textContent =
-      files.length + " photos ready. Save the website to keep this collection.";
+      `${gallery.length} photos ready.${warning} Save a ZIP before reloading. It includes the entire album and may contain location metadata.`;
+    by("replace").checked = false;
     by("export").hidden = false;
-  } catch {
-    info.textContent = "One photo could not be read. Try JPEG or PNG files.";
+  } finally {
+    input.disabled = by("replace").disabled = by("export").disabled = false;
   }
 };
 
@@ -251,7 +276,7 @@ by("export").onclick = async () => {
   const button = by("export");
   button.disabled = true;
   try {
-    await saveProject(custom);
+    await saveProject(albumFiles);
     by("info").textContent = "Website ZIP ready.";
   } catch (error) {
     by("info").textContent =

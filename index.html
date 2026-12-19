@@ -33,7 +33,7 @@
         <canvas></canvas>
       </div>
       <button id="wishStar" aria-label="Wish upon a star">✦</button>
-      <output id="wish" lang="bn"></output>
+      <output id="wish" lang="en-GB"></output>
     </main>
     <dialog id="garden" aria-labelledby="gardenTitle">
       <canvas id="meadow" role="button" tabindex="0" aria-label="Plant a flower"></canvas>
@@ -49,7 +49,7 @@
         <svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"></path></svg
         >Back
       </button>
-      <button id="edit">Photos</button>
+      <button id="edit" aria-haspopup="dialog">All photos</button>
       <div id="rack">
         <canvas
           id="strip"
@@ -80,18 +80,24 @@
       <img alt="Selected memory" /><button id="close">Close</button
       ><button id="advance">Next photo →</button>
     </dialog>
-    <dialog id="settings">
-      <h2>Our photos</h2>
-      <p id="info"></p>
+    <dialog id="settings" aria-labelledby="albumTitle">
+      <header>
+        <h2 id="albumTitle">Our photos</h2>
+        <button id="done" autofocus>Done</button>
+      </header>
+      <div id="photoTools">
       <label
-        >Choose photos<input
+        >Add photos<input
           multiple=""
           type="file"
-          accept="image/*"
+          accept="image/*,.jpg,.jpeg,.jfif,.png,.heic,.heif,.avif,.webp,.gif,.bmp,.tif,.tiff,.ico,.jxl"
           id="files"
       /></label>
-      <button id="export" hidden="">Save website ZIP</button
-      ><button id="done">Done</button>
+      <button id="export" hidden="">Save website ZIP</button>
+      <label id="replaceOption"><input type="checkbox" id="replace"> Replace album</label>
+      <p id="info" role="status"></p>
+      </div>
+      <div id="album"></div>
     </dialog>
   </body>
 </html>
