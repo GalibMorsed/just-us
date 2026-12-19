@@ -29,22 +29,6 @@ export const ready = init().catch(() => {
   by("info").textContent =
     "Check the image paths in js/photos.js or select your photos here.";
 });
-for (let i = 0; i < 26; i++) {
-  const el = document.createElement("i");
-  el.className = "star";
-  el.textContent = "✦";
-  el.style.cssText =
-    "left:" +
-    ((i * 37 + 7) % 97) +
-    "%;top:" +
-    ((i * 53 + 9) % 92) +
-    "%;font-size:" +
-    (9 + (i % 5) * 4) +
-    "px;animation-delay:-" +
-    i * 0.42 +
-    "s";
-  booth.append(el);
-}
 const captions = [
   "My favorite us",
   "Still choosing you",

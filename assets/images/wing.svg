@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 68">
+  <defs>
+    <radialGradient id="silk" cx="0" cy=".56" r="1">
+      <stop stop-color="#fffbd9"/>
+      <stop offset=".32" stop-color="#ffc190"/>
+      <stop offset=".65" stop-color="#ff729b"/>
+      <stop offset=".9" stop-color="#b63777"/>
+      <stop offset="1" stop-color="#ffafa7"/>
+    </radialGradient>
+  </defs>
+  <g fill="url(#silk)" stroke="#ffe6bb" stroke-width="1.4">
+    <path d="M1 36Q3 17 30 5C42 0 38 19 35 24Q35 33 19 36C37 39 28 54 23 54Q19 60 14 55L12 64Q9 52 1 44Z"/>
+    <path d="M1 36Q7 21 33 10M1 37Q28 31 32 16M1 38L20 36M2 39Q18 39 24 50M2 40L14 55" fill="none" opacity=".68"/>
+    <path d="M0 32Q2 16 10 13" fill="none"/>
+  </g>
+  <g fill="#fff8d4">
+    <ellipse cy="38" rx="2.2" ry="11"/>
+    <circle cx="32" cy="12" r="2.5"/>
+    <circle cx="31" cy="21" r="1.8"/>
+    <circle cx="27" cy="27" r="1.4"/>
+    <circle cx="23" cy="44" r="2.6"/>
+    <circle cx="18" cy="50" r="1.6"/>
+  </g>
+</svg>

@@ -11,6 +11,7 @@ const files = [
   "js/portrait.js",
   "js/phrases.js",
   "assets/images/portrait.webp",
+  "assets/images/wing.svg",
   "assets/fonts/caveat.ttf",
   "assets/fonts/OFL.txt",
   "vendor/fflate.js",
